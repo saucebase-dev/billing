@@ -18,4 +18,14 @@ class ProductFactoryTest extends TestCase
         $this->assertSame(500, Product::query()->distinct()->count('slug'));
         $this->assertSame(500, Product::query()->distinct()->count('sku'));
     }
+
+    /** The admin edits `features` as a list of bullets: Filament 5.12.2 refuses a factory row of numbers keyed by name. */
+    public function test_features_are_the_bullets_the_admin_form_edits(): void
+    {
+        $features = Product::factory()->make()->features;
+
+        $this->assertIsList($features);
+        $this->assertNotEmpty($features);
+        $this->assertContainsOnlyString($features);
+    }
 }

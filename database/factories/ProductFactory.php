@@ -43,11 +43,12 @@ class ProductFactory extends Factory
      */
     protected function generateFeatures(): array
     {
+        // The admin's shape: one bullet per line of the pricing card.
         return [
-            'storage_gb' => fake()->randomElement([5, 10, 50, 100, 500, 1000]),
-            'max_users' => fake()->randomElement([1, 5, 10, 25, 50, 100]),
-            'support' => fake()->randomElement(['community', 'email', 'priority', '24/7']),
-            'api_calls_per_month' => fake()->randomElement([1000, 10000, 100000, 'unlimited']),
+            fake()->randomElement([5, 10, 50, 100, 500, 1000]).' GB storage',
+            'Up to '.fake()->randomElement([1, 5, 10, 25, 50, 100]).' users',
+            fake()->randomElement(['Community', 'Email', 'Priority', '24/7']).' support',
+            fake()->randomElement(['1k', '10k', '100k', 'Unlimited']).' API calls / month',
         ];
     }
 
