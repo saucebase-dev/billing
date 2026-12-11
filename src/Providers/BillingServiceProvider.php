@@ -31,9 +31,11 @@ class BillingServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
-            $schedule->command('billing:expire-checkout-sessions')->everyThirtyMinutes();
-            $schedule->command('billing:sync-catalog')->daily();
-            $schedule->command('billing:end-grace-periods')->hourly();
+            // One run at a time, on one replica; a run killed mid-way frees its lock after an
+            // hour, not the default day.
+            foreach (config('billing.schedule', []) as $command => $cron) {
+                $schedule->command($command)->cron($cron)->withoutOverlapping(60)->onOneServer();
+            }
         });
     }
 
