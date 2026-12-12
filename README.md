@@ -103,6 +103,8 @@ Locally, forward them with `stripe listen --all-snapshot --forward-to https://<y
 
 The rest is in the admin panel, under **Settings → Billing**: currency, checkout flow, grace period and trials.
 
+Optional: checkout refuses a second subscription, but a customer who opens two checkouts at the same time can pay both. To close that gap, turn on *Limit customers to one subscription* in Stripe, under **Settings → Checkout**.
+
 Billing schedules three commands (`billing:expire-checkout-sessions`, `billing:end-grace-periods`, `billing:sync-catalog`), so Laravel's scheduler must run on your server. Its emails are queued, so run a queue worker too.
 
 ## Promotions
