@@ -9,6 +9,9 @@
 
 </div>
 
+> [!TIP]
+> **Full documentation:** [docs.saucebase.dev/modules/billing](https://docs.saucebase.dev/modules/billing/)
+
 Laravel Stripe billing for Saucebase: checkout, subscriptions, trials, a pricing page and invoices, on Vue or React.
 
 A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-ready Laravel SaaS kit. Modules are Composer packages you add to a Saucebase app; once installed, the code is yours to change.
@@ -96,9 +99,13 @@ customer.updated
 
 A `503` answer in Stripe's webhook log is normal: an event arrived before the one it depends on (an invoice before its checkout), and Stripe's retry applies it.
 
-Locally, forward them with `stripe listen --all-snapshot --forward-to localhost/billing/webhooks/stripe`.
+Locally, forward them with `stripe listen --all-snapshot --forward-to https://<your-app>.test/billing/webhooks/stripe --skip-verify`, and put the signing secret it prints in `STRIPE_WEBHOOK_SECRET`.
 
 The rest is in the admin panel, under **Settings → Billing**: currency, checkout flow, grace period and trials.
+
+Optional: checkout refuses a second subscription, but a customer who opens two checkouts at the same time can pay both. To close that gap, turn on *Limit customers to one subscription* in Stripe, under **Settings → Checkout**.
+
+Billing schedules three commands (`billing:expire-checkout-sessions`, `billing:end-grace-periods`, `billing:sync-catalog`), so Laravel's scheduler must run on your server. Its emails are queued, so run a queue worker too.
 
 ## Promotions
 
@@ -111,7 +118,7 @@ A promotion written in code or a seeder, with no Stripe ID yet, is created at St
 
 A price shows one promotion. Its card strikes the regular price through, shows the promotional one, and says how long it lasts on a subscription (the coupon's duration: first payment, a number of months, or forever), how many are left and until when. Checkout sends the code. The payment records the discount and the code, in the admin and in the customer's payments.
 
-The page reads stored data and never calls Stripe. Each completed checkout counts one redemption, and `billing:sync-catalog` (daily, and the *Sync* button) sets the count back to Stripe's. Once the cap is reached or the date passes, the page shows the regular price again, with no deploy.
+The page reads stored data and never calls Stripe. Each completed checkout counts one redemption, and `billing:sync-catalog` (daily at 02:00 by default, `billing.schedule` in config, and the *Sync* button) sets the count back to Stripe's. Once the cap is reached or the date passes, the page shows the regular price again, with no deploy.
 
 Stripe has the final word. If it has used up or expired the code before the page caught up, checkout opens at the regular price and says so above the pay button.
 
@@ -123,15 +130,17 @@ A buyer coming back from the payment page lands on the Billing section of their 
 
 The plans live at `/pricing`. To also list them on the homepage, use core's `home::content.after` slot. Paths below are relative to the module's `resources/js/`. A flat install keeps one stack there; a checkout with both keeps them in `vue/` and `react/`, so use the folder of the stack you run.
 
-1. Share the plans on the homepage only, from `shareInertiaData()` in `src/Providers/BillingServiceProvider.php` (core's hook for shared props, called from `boot()`). This is the same payload `BillingPlansController` builds:
+1. Share the plans on the homepage only, from `shareInertiaData()` in `src/Providers/BillingServiceProvider.php` (core's hook for shared props, called from `boot()`). Add the share next to the existing `billing.plan` one; keep that one, the user menu shows the plan name from it. This is the same payload `BillingPlansController` builds:
 
    ```php
+   // add to the imports at the top (BillingOwners is already there)
    use Modules\Billing\Models\Product;
-   use Modules\Billing\Services\BillingOwners;
    use Modules\Billing\Services\PlanActions;
 
    protected function shareInertiaData(): void
    {
+       // the existing Inertia::share('billing.plan', ...) stays here
+
        Inertia::share('billing.home', function () {
            if (! request()->routeIs('index')) {
                return null;
@@ -153,11 +162,16 @@ The plans live at `/pricing`. To also list them on the homepage, use core's `hom
    ```vue
    <!-- Vue: components/HomePricing.vue -->
    <script setup lang="ts">
+   import type { PlanActions, Product } from '@modules/billing/resources/js/types';
    import { usePage } from '@inertiajs/vue3';
    import { computed } from 'vue';
    import ProductSection from './ProductSection.vue';
 
-   const home = computed(() => usePage().props.billing?.home);
+   type Home = PlanActions & { products: Product[] };
+
+   const home = computed(
+       () => (usePage().props.billing as { home?: Home | null } | undefined)?.home,
+   );
    </script>
 
    <template>
@@ -167,11 +181,14 @@ The plans live at `/pricing`. To also list them on the homepage, use core's `hom
 
    ```tsx
    // React: components/HomePricing.tsx
+   import type { PlanActions, Product } from '@modules/billing/resources/js/types';
    import { usePage } from '@inertiajs/react';
    import ProductSection from './ProductSection';
 
+   type Home = PlanActions & { products: Product[] };
+
    export function HomePricing() {
-       const home = usePage().props.billing?.home;
+       const home = (usePage().props.billing as { home?: Home | null } | undefined)?.home;
 
        return home?.products.length ? <ProductSection {...home} /> : null;
    }

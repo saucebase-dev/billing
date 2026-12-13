@@ -23,7 +23,7 @@
     "invoices",
     "entitlements"
   ],
-  "homepage": "https://saucebase-dev.github.io/docs/modules/billing/",
+  "homepage": "https://docs.saucebase.dev/modules/billing/",
   "type": "saucebase-module",
   "version": "v3.7.2",
   "authors": [

@@ -18,9 +18,18 @@ use Modules\Billing\Notifications\SubscriptionUpdatedNotification;
 use Modules\Billing\Notifications\TrialEndingNotification;
 
 // Everything a merchant can decide lives in BillingSettings (admin → Settings →
-// Billing). Provider credentials stay in config/services.php.
+// Billing). This file is the deployment's wiring. Provider credentials stay in
+// config/services.php.
 return [
     'name' => 'Billing',
+
+    // When each scheduled command runs, as a cron expression in the app's timezone. Remove an
+    // entry to stop it; the command still runs by hand.
+    'schedule' => [
+        'billing:expire-checkout-sessions' => '*/30 * * * *', // every 30 minutes
+        'billing:end-grace-periods' => '0 * * * *', // every hour, on the hour
+        'billing:sync-catalog' => '0 2 * * *', // daily at 02:00
+    ],
 
     // The mail each event sends to the customer's owner. Remove an entry to stop it, map
     // a subclass to change it, or add your own.
