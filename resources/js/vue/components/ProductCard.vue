@@ -26,7 +26,7 @@ const props = defineProps<{
 
 const ctaClass = computed(() =>
     props.product.metadata?.badge || props.product.is_highlighted
-        ? 'bg-primary hover:bg-primary/90 focus-visible:outline-primary text-white'
+        ? 'bg-primary hover:bg-primary/90 focus-visible:outline-primary text-primary-foreground'
         : 'text-foreground ring-border hover:bg-foreground/10 ring-1 ring-inset',
 );
 
@@ -142,7 +142,7 @@ watch(priceKey, () => {
         <span
             v-if="product.metadata?.badge || product.is_highlighted"
             data-testid="product-badge"
-            class="bg-primary absolute left-1/2 -translate-x-1/2 -translate-y-2/1 rounded-md px-3 py-1 text-xs font-semibold text-white shadow-2xl"
+            class="bg-primary text-primary-foreground absolute left-1/2 -translate-x-1/2 -translate-y-2/1 rounded-md px-3 py-1 text-xs font-semibold shadow-2xl"
         >
             {{ product.metadata?.badge || $t('Most popular') }}
         </span>
@@ -153,7 +153,7 @@ watch(priceKey, () => {
                 class="text-2xl font-semibold"
                 :class="
                     product.metadata?.badge || product.is_highlighted
-                        ? 'text-secondary dark:text-secondary-light'
+                        ? 'text-link'
                         : 'text-foreground'
                 "
             >
@@ -184,7 +184,7 @@ watch(priceKey, () => {
                 </span>
                 <span
                     v-if="price?.metadata?.badge"
-                    class="text-sm font-medium text-green-600 dark:text-green-400"
+                    class="text-success text-sm font-medium"
                 >
                     {{ price.metadata.badge }}
                 </span>
@@ -216,7 +216,7 @@ watch(priceKey, () => {
         <p
             v-if="notes.length"
             data-testid="promotion-notes"
-            class="mt-2 text-sm font-medium text-green-600 dark:text-green-400"
+            class="text-success mt-2 text-sm font-medium"
         >
             {{ notes.map(([key, params]) => $t(key, params)).join(' · ') }}
         </p>

@@ -511,7 +511,7 @@ function resumeSubscription() {
                                             :href="invoice.hosted_invoice_url"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            class="text-primary/70 text-sm font-medium underline-offset-4 hover:underline"
+                                            class="text-link text-sm font-medium underline-offset-4 hover:underline"
                                         >
                                             {{ $t('View') }}
                                         </a>
