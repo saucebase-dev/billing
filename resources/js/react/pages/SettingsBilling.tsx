@@ -484,7 +484,7 @@ export default function SettingsBilling({
                                                             }
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="text-primary/70 text-sm font-medium underline-offset-4 hover:underline"
+                                                            className="text-link text-sm font-medium underline-offset-4 hover:underline"
                                                         >
                                                             {t('View')}
                                                         </a>
