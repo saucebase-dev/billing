@@ -86,7 +86,8 @@ class StripeEventMapper
     }
 
     /**
-     * A promotion code with `promotion.coupon` expanded. A cap or end date may sit
+     * A promotion code with `promotion.coupon.applies_to` expanded: Stripe leaves
+     * the coupon's product limit out otherwise, and it would read as none. A cap or end date may sit
      * on the code or on its coupon, and the tighter one binds, the cap with its
      * own count; the coupon's `valid` already folds in its own cap and date.
      *
@@ -122,6 +123,7 @@ class StripeEventMapper
             restricted: ($code['restrictions']['first_time_transaction'] ?? false) === true
                 || isset($code['restrictions']['minimum_amount'])
                 || isset($code['customer']),
+            providerProductIds: $coupon['applies_to']['products'] ?? null,
         );
     }
 
