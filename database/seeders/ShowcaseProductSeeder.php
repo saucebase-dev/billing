@@ -111,7 +111,7 @@ class ShowcaseProductSeeder extends Seeder
         ] + $terms);
 
         if ($promotion->fill($terms)->isDirty()) {
-            $this->command?->outputComponents()->warn('Billing: a LAUNCH promotion with other terms exists, so the demo\'s launch price was not put on Lifetime.');
+            $this->command?->outputComponents()->warn('Billing: a LAUNCH promotion with other terms exists and was left as it is, so the demo\'s launch price was skipped.');
 
             return;
         }
