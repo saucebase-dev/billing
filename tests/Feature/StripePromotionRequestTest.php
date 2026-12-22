@@ -90,7 +90,7 @@ class StripePromotionRequestTest extends TestCase
         $promotion = $this->gateway(['/v1/promotion_codes' => $this->list($this->code())])->findPromotion('LAUNCH');
 
         $this->assertSame('LAUNCH', $this->requests[0]['params']['code']);
-        $this->assertSame(['data.promotion.coupon'], $this->requests[0]['params']['expand']);
+        $this->assertSame(['data.promotion.coupon.applies_to'], $this->requests[0]['params']['expand']);
         $this->assertSame('promo_launch', $promotion->providerPromotionCodeId);
         $this->assertSame(3000, $promotion->amountOff);
         $this->assertSame('USD', $promotion->currency);
@@ -99,6 +99,22 @@ class StripePromotionRequestTest extends TestCase
         $this->assertSame(50, $promotion->maxRedemptions);
         $this->assertSame(12, $promotion->timesRedeemed);
         $this->assertTrue($promotion->active);
+    }
+
+    /** Stripe leaves `applies_to` out unless it is expanded; without it every coupon would read as unlimited. */
+    public function test_a_coupons_products_are_asked_for_and_read(): void
+    {
+        $limited = $this->code(coupon: ['applies_to' => ['products' => ['prod_a', 'prod_b']]]);
+
+        $found = $this->gateway(['/v1/promotion_codes' => $this->list($limited)])->findPromotion('LAUNCH');
+        $retrieved = $this->gateway(['/v1/promotion_codes/promo_launch' => json_encode($limited)])->retrievePromotion('promo_launch');
+        $unlimited = $this->gateway(['/v1/promotion_codes' => $this->list($this->code())])->findPromotion('LAUNCH');
+
+        $this->assertSame(['data.promotion.coupon.applies_to'], $this->requests[0]['params']['expand']);
+        $this->assertSame(['promotion.coupon.applies_to'], $this->requests[1]['params']['expand']);
+        $this->assertSame(['prod_a', 'prod_b'], $found->providerProductIds);
+        $this->assertSame(['prod_a', 'prod_b'], $retrieved->providerProductIds);
+        $this->assertNull($unlimited->providerProductIds);
     }
 
     public function test_an_unknown_code_is_null(): void

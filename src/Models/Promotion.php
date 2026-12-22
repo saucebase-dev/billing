@@ -5,6 +5,7 @@ namespace Modules\Billing\Models;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -123,8 +124,8 @@ class Promotion extends Model
 
     /**
      * Whether the provider's code makes the same offer as this one: discount,
-     * duration and cap. The end date may differ (a reseed moves it), and the
-     * provider's wins once adopted.
+     * duration and cap, on at least this one's products. The end date may differ
+     * (a reseed moves it), and the provider's wins once adopted.
      */
     public function sameTermsAs(PromotionData $data): bool
     {
@@ -133,7 +134,9 @@ class Promotion extends Model
             && strcasecmp((string) $this->currency, (string) $data->currency) === 0
             && $this->duration === $data->duration
             && $this->duration_in_months === $data->durationInMonths
-            && $this->max_redemptions === $data->maxRedemptions;
+            && $this->max_redemptions === $data->maxRedemptions
+            && ($data->providerProductIds === null
+                || $this->products()->pluck('provider_product_id')->diff($data->providerProductIds)->isEmpty());
     }
 
     /**
@@ -166,6 +169,17 @@ class Promotion extends Model
             'expires_at' => $data->expiresAt,
             'is_active' => $data->active,
         ]);
+    }
+
+    /**
+     * The products of its prices, once each. Deleted ones are left out: they are
+     * neither sold nor pushed.
+     *
+     * @return Collection<int, Product>
+     */
+    public function products(): Collection
+    {
+        return Product::whereHas('prices', fn (Builder $prices) => $prices->where('promotion_id', $this->id))->get();
     }
 
     /** @return HasMany<Price, $this> */

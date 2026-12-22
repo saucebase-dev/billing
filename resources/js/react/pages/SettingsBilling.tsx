@@ -7,9 +7,10 @@ import { formatDate } from '@saucebase/core/lib/dates';
 import { useDialog } from '@saucebase/react/hooks/useDialog';
 import { useT, useTranslation } from '@saucebase/react/i18n';
 import { CreditCard, Loader2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { getIntervalLabel } from '../../lib/intervals';
 import { formatMoney } from '../../lib/money';
+import { showsPayments } from '../../lib/payments';
 import type {
     Invoice,
     LifetimePlan,
@@ -116,14 +117,7 @@ export default function SettingsBilling({
     const [isCancelling, setIsCancelling] = useState(false);
     const [isResuming, setIsResuming] = useState(false);
 
-    // Each lifetime plan card already shows its purchase; the table earns its
-    // place with a payment no card shows (a one-off) or a refund.
-    const showPayments = useMemo(
-        () =>
-            payments.length > lifetimePlans.length ||
-            payments.some((payment) => payment.status === 'refunded'),
-        [payments, lifetimePlans],
-    );
+    const showPayments = showsPayments(payments, lifetimePlans);
 
     async function handleCancelSubscription() {
         const confirmed = await confirm({
@@ -484,7 +478,7 @@ export default function SettingsBilling({
                                                             }
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="text-primary/70 text-sm font-medium underline-offset-4 hover:underline"
+                                                            className="text-link text-sm font-medium underline-offset-4 hover:underline"
                                                         >
                                                             {t('View')}
                                                         </a>

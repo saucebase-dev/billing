@@ -53,7 +53,7 @@ export default function ProductCard({
     }, [payable]);
 
     const ctaClasses = featured
-        ? 'bg-primary hover:bg-primary/90 focus-visible:outline-primary text-white'
+        ? 'bg-primary hover:bg-primary/90 focus-visible:outline-primary text-primary-foreground'
         : 'text-foreground ring-border hover:bg-foreground/10 ring-1 ring-inset';
 
     const startsCheckout =
@@ -141,7 +141,7 @@ export default function ProductCard({
             {featured && (
                 <span
                     data-testid="product-badge"
-                    className="bg-primary absolute left-1/2 -translate-x-1/2 -translate-y-2/1 rounded-md px-3 py-1 text-xs font-semibold text-white shadow-2xl"
+                    className="bg-primary text-primary-foreground absolute left-1/2 -translate-x-1/2 -translate-y-2/1 rounded-md px-3 py-1 text-xs font-semibold shadow-2xl"
                 >
                     {product.metadata?.badge || t('Most popular')}
                 </span>
@@ -151,9 +151,7 @@ export default function ProductCard({
             <div className="flex items-center justify-between gap-x-4">
                 <h3
                     className={`text-2xl font-semibold ${
-                        featured
-                            ? 'text-secondary dark:text-secondary-light'
-                            : 'text-foreground'
+                        featured ? 'text-link' : 'text-foreground'
                     }`}
                 >
                     {product.name}
@@ -182,7 +180,7 @@ export default function ProductCard({
                             </span>
                         )}
                         {price?.metadata?.badge && (
-                            <span className="text-sm font-medium text-green-600 dark:text-green-400">
+                            <span className="text-success text-sm font-medium">
                                 {price.metadata.badge}
                             </span>
                         )}
@@ -221,7 +219,7 @@ export default function ProductCard({
             {notes.length > 0 && (
                 <p
                     data-testid="promotion-notes"
-                    className="mt-2 text-sm font-medium text-green-600 dark:text-green-400"
+                    className="text-success mt-2 text-sm font-medium"
                 >
                     {notes.map(([key, params]) => t(key, params)).join(' · ')}
                 </p>

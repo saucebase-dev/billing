@@ -13,6 +13,7 @@ import { computed, ref } from 'vue';
 import PlanFeatures from '../components/PlanFeatures.vue';
 import { getIntervalLabel } from '../../lib/intervals';
 import { formatMoney } from '../../lib/money';
+import { showsPayments } from '../../lib/payments';
 import type {
     Invoice,
     LifetimePlan,
@@ -36,12 +37,8 @@ const { confirm } = useDialog();
 
 const { language } = useLocalization();
 
-// Each lifetime plan card already shows its purchase; the table earns its
-// place with a payment no card shows (a one-off) or a refund.
-const showPayments = computed(
-    () =>
-        props.payments.length > props.lifetimePlans.length ||
-        props.payments.some((payment) => payment.status === 'refunded'),
+const showPayments = computed(() =>
+    showsPayments(props.payments, props.lifetimePlans),
 );
 
 const longDate: Intl.DateTimeFormatOptions = {
@@ -511,7 +508,7 @@ function resumeSubscription() {
                                             :href="invoice.hosted_invoice_url"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            class="text-primary/70 text-sm font-medium underline-offset-4 hover:underline"
+                                            class="text-link text-sm font-medium underline-offset-4 hover:underline"
                                         >
                                             {{ $t('View') }}
                                         </a>

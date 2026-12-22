@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Billing\Database\Seeders\DatabaseSeeder;
 use Modules\Billing\Database\Seeders\ShowcaseBillingDatabaseSeeder;
 use Modules\Billing\Database\Seeders\ShowcaseProductSeeder;
+use Modules\Billing\Enums\Currency;
 use Modules\Billing\Enums\PlanKind;
 use Modules\Billing\Enums\SubscriptionStatus;
 use Modules\Billing\Models\Customer;
@@ -73,6 +74,20 @@ class ShowcaseSeederTest extends TestCase
         // Shown once the push has made it real at the provider; tests never push.
         $this->assertNull($promotion->provider_promotion_code_id);
         $this->assertFalse(Promotion::available()->whereKey($promotion->id)->exists());
+    }
+
+    /** Codes are free text: an app's own LAUNCH is another offer, not the demo's. */
+    public function test_a_launch_code_with_other_terms_is_left_alone(): void
+    {
+        $own = Promotion::factory()->create(['code' => 'LAUNCH', 'amount_off' => 1000, 'currency' => Currency::default()->value, 'max_redemptions' => 50]);
+
+        $this->artisan('db:seed', ['--class' => ShowcaseProductSeeder::class])
+            ->expectsOutputToContain('LAUNCH')
+            ->assertSuccessful();
+
+        $this->assertNull(Product::where('slug', 'lifetime')->sole()->prices()->sole()->promotion_id);
+        $this->assertSame($own->id, Promotion::sole()->id);
+        $this->assertSame(1000, $own->refresh()->amount_off);
     }
 
     /** Pro's trial shows the feature: fewer API requests, no custom domains. */
