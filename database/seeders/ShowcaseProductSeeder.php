@@ -85,7 +85,8 @@ class ShowcaseProductSeeder extends Seeder
      * Lifetime at a launch price for the first 50 buyers, so the pricing page
      * shows a promotion. Local until `CatalogPush` creates it at the provider;
      * keyed on its code, and its terms set only once, so reseeding keeps the
-     * provider's ID and count.
+     * provider's ID and count. A LAUNCH with other terms is the app's own
+     * offer: it is neither changed nor put on Lifetime.
      */
     private function launchPromotion(): void
     {
@@ -95,14 +96,25 @@ class ShowcaseProductSeeder extends Seeder
             return;
         }
 
-        $promotion = Promotion::firstOrCreate(['code' => 'LAUNCH'], [
-            'provider' => app(BillingSettings::class)->gateway,
+        $terms = [
+            'percent_off' => null,
             'amount_off' => 10000,
             'currency' => Currency::default()->value,
             'duration' => 'once',
+            'duration_in_months' => null,
             'max_redemptions' => 50,
+        ];
+
+        $promotion = Promotion::firstOrCreate(['code' => 'LAUNCH'], [
+            'provider' => app(BillingSettings::class)->gateway,
             'expires_at' => now()->addDays(60),
-        ]);
+        ] + $terms);
+
+        if ($promotion->fill($terms)->isDirty()) {
+            $this->command?->outputComponents()->warn('Billing: a LAUNCH promotion with other terms exists, so the demo\'s launch price was not put on Lifetime.');
+
+            return;
+        }
 
         $lifetime->update(['promotion_id' => $promotion->id]);
     }

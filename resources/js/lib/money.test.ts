@@ -16,4 +16,13 @@ describe('formatMoney', () => {
             '$19',
         );
     });
+
+    it('keeps the cents of an amount that has them, even when asked to drop them', () => {
+        expect(formatMoney(13425, 'usd', 'en', { wholeUnits: true })).toBe(
+            '$134.25',
+        );
+        expect(formatMoney('13450', 'usd', 'en', { wholeUnits: true })).toBe(
+            '$134.50',
+        );
+    });
 });

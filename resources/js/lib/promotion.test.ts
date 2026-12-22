@@ -61,6 +61,12 @@ describe('promotionNotes', () => {
         ]);
     });
 
+    it('keeps the cents of the regular price', () => {
+        expect(
+            promotionNotes({ ...price(promotion()), amount: 17950 }, 'en'),
+        ).toContainEqual(['First payment, then :price', { price: '$179.50' }]);
+    });
+
     it('says how many months a repeating discount lasts', () => {
         expect(
             promotionNotes(

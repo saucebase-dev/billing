@@ -48,6 +48,28 @@ test.describe('Settings Billing Lifetime', () => {
         await expect(billingPage.noSubscription).toHaveCount(0);
     });
 
+    test('a discounted lifetime purchase shows its saving and code', async ({
+        page,
+        laravel,
+        loginAs,
+        credentials,
+    }) => {
+        await laravel.callFunction(
+            String.raw`Modules\Billing\Tests\Support\BillingTestHelper::ownLifetime`,
+            [credentials.user.email, 'lifetime', 10000],
+        );
+        await loginAs(credentials.user);
+
+        await new SettingsBillingPage(page).goto();
+
+        await expect(page.getByTestId('lifetime-plan')).toHaveCount(1);
+        const discount = page
+            .getByTestId('payments')
+            .getByTestId('payment-discount');
+        await expect(discount).toContainText('100.00');
+        await expect(discount).toContainText('LAUNCH');
+    });
+
     test('a one-off purchase has no plan card, so the payments list shows it', async ({
         page,
         laravel,
