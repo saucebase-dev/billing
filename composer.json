@@ -25,7 +25,7 @@
   ],
   "homepage": "https://docs.saucebase.dev/modules/billing/",
   "type": "saucebase-module",
-  "version": "v3.8.0",
+  "version": "v3.8.1",
   "authors": [
     {
       "name": "Saucebase",
