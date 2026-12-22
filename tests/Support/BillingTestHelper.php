@@ -306,9 +306,11 @@ class BillingTestHelper
         ], 'evt_e2e_recover_'.$user->id);
     }
 
-    /** The user owns a lifetime plan, bought for 299.00 in the default currency. */
-    /** A paid one-time plan: lifetime by default, or `one_off` (no plan card). */
-    public static function ownLifetime(string $email, string $kind = 'lifetime'): void
+    /**
+     * A paid one-time plan, 299.00 in the default currency less any discount:
+     * lifetime by default, or `one_off` (no plan card).
+     */
+    public static function ownLifetime(string $email, string $kind = 'lifetime', int $discount = 0): void
     {
         $kind = PlanKind::from($kind);
         $user = User::where('email', $email)->sole();
@@ -334,7 +336,9 @@ class BillingTestHelper
             'price_id' => $price->id,
             'provider' => 'stripe',
             'currency' => $price->currency,
-            'amount' => $price->amount,
+            'amount' => $price->amount - $discount,
+            'discount_amount' => $discount,
+            'promotion_code' => $discount > 0 ? 'LAUNCH' : null,
             'status' => PaymentStatus::Succeeded,
         ]);
     }

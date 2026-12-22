@@ -86,6 +86,36 @@ export const Promotion = meta.story({
     },
 });
 
+/** Prices with cents keep them; whole prices show none. */
+export const PriceWithCents = meta.story({
+    args: {
+        price: {
+            ...monthly,
+            amount: 17900,
+            promotional_amount: 13425,
+            promotion: {
+                code: 'LAUNCH',
+                percent_off: 25,
+                amount_off: null,
+                currency: null,
+                duration: 'forever',
+                duration_in_months: null,
+                max_redemptions: null,
+                remaining: null,
+                expires_at: null,
+            },
+        },
+    },
+    play: async ({ canvas }) => {
+        await expect(
+            canvas.getByTestId('price-struck').textContent?.trim(),
+        ).toBe('$179');
+        await expect(
+            canvas.getByTestId('price-amount').textContent?.trim(),
+        ).toBe('$134.25');
+    },
+});
+
 /** A free trial before the first payment. */
 export const Trial = meta.story({
     args: { product: { ...pro, trial_days: 14 }, action: 'trial' },
