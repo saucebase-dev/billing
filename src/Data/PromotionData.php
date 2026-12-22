@@ -12,6 +12,7 @@ use Spatie\LaravelData\Data;
  * @param  string  $duration  once, repeating or forever
  * @param  bool  $restricted  The provider limits who may redeem it (first-time customers,
  *                            a minimum amount, one customer): it decides at checkout
+ * @param  list<string>|null  $providerProductIds  The only products it takes anything off; null when it is not limited
  */
 class PromotionData extends Data
 {
@@ -28,5 +29,6 @@ class PromotionData extends Data
         public ?Carbon $expiresAt,
         public bool $active,
         public bool $restricted = false,
+        public ?array $providerProductIds = null,
     ) {}
 }

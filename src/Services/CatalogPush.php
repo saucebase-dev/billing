@@ -93,13 +93,23 @@ class CatalogPush
             ->get();
 
         foreach ($unpushed as $promotion) {
+            // A coupon's products are fixed once created: made now, it would
+            // never cover the ones still to push.
+            $waitingFor = $promotion->products()->whereNull('provider_product_id');
+
+            if ($waitingFor->isNotEmpty()) {
+                $report->promotionWarnings[] = __(':code waits until these products are pushed too: :products', ['code' => $promotion->code, 'products' => $waitingFor->implode('name', ', ')]);
+
+                continue;
+            }
+
             $existing = $gateway->findPromotion($promotion->code);
 
             // Codes are shared by everything on the account: one that makes
             // another offer is not this promotion, and adopting it would show
             // terms nobody wrote here. The code cannot be created twice either.
             if ($existing && ! $promotion->sameTermsAs($existing)) {
-                $report->promotionWarnings[] = __(':code already exists at the provider with other terms; rename it here or change it there.', ['code' => $promotion->code]);
+                $report->promotionWarnings[] = __(':code already exists at the provider with other terms or for other products; rename it here or change it there.', ['code' => $promotion->code]);
 
                 continue;
             }

@@ -193,7 +193,7 @@ class StripeGateway implements PaymentGatewayInterface
             'code' => $code,
             'active' => true,
             'limit' => 1,
-            'expand' => ['data.promotion.coupon'],
+            'expand' => ['data.promotion.coupon.applies_to'],
         ]));
 
         return isset($matches->data[0]) ? StripeEventMapper::promotionCode($matches->data[0]->toArray()) : null;
@@ -201,8 +201,7 @@ class StripeGateway implements PaymentGatewayInterface
 
     public function createPromotion(Promotion $promotion): string
     {
-        $products = $promotion->prices()->with('product')->get()
-            ->pluck('product.provider_product_id')->filter()->unique()->values()->all();
+        $products = $promotion->products()->pluck('provider_product_id')->all();
 
         $coupon = $this->call('create a coupon', fn () => $this->stripe->coupons->create(array_filter([
             'name' => $promotion->code,
@@ -226,7 +225,7 @@ class StripeGateway implements PaymentGatewayInterface
     {
         return StripeEventMapper::promotionCode($this->call(
             'read a promotion code',
-            fn () => $this->stripe->promotionCodes->retrieve($providerPromotionCodeId, ['expand' => ['promotion.coupon']])->toArray(),
+            fn () => $this->stripe->promotionCodes->retrieve($providerPromotionCodeId, ['expand' => ['promotion.coupon.applies_to']])->toArray(),
             $providerPromotionCodeId,
         ));
     }

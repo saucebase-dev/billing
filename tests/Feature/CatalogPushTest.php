@@ -243,4 +243,105 @@ class CatalogPushTest extends TestCase
         $this->assertSame(1, $report->promotions);
         $this->assertStringContainsString('FIRST50', $report->promotionWarnings[0]);
     }
+
+    /** What the provider holds under the code of a promotion on the two products below. */
+    private function existingCode(?array $productIds): PromotionData
+    {
+        return new PromotionData(
+            providerPromotionCodeId: 'promo_old', code: 'LAUNCH', percentOff: null, amountOff: 1000, currency: 'USD',
+            duration: 'once', durationInMonths: null, maxRedemptions: 50, timesRedeemed: 3, expiresAt: null, active: true,
+            providerProductIds: $productIds,
+        );
+    }
+
+    /** LAUNCH on two products the provider already has: prod_a and prod_b. */
+    private function promotionOnTwoProducts(): Promotion
+    {
+        $promotion = Promotion::factory()->create([
+            'provider_promotion_code_id' => null, 'code' => 'LAUNCH', 'percent_off' => null, 'amount_off' => 1000,
+            'currency' => 'USD', 'duration' => 'once', 'max_redemptions' => 50,
+        ]);
+
+        foreach (['prod_a', 'prod_b'] as $id) {
+            $product = Product::factory()->create(['provider' => 'stripe', 'provider_product_id' => $id]);
+            Price::factory()->create(['product_id' => $product->id, 'promotion_id' => $promotion->id]);
+        }
+
+        return $promotion;
+    }
+
+    /** Another app's code with the same discount takes nothing off a product its coupon leaves out. */
+    public function test_a_provider_code_limited_to_other_products_is_not_adopted(): void
+    {
+        $promotion = $this->promotionOnTwoProducts();
+
+        $this->gateway->method('findPromotion')->willReturn($this->existingCode(['prod_a', 'prod_theirs']));
+        $this->gateway->expects($this->never())->method('createPromotion');
+
+        $report = app(CatalogPush::class)->run();
+
+        $this->assertNull($promotion->fresh()->provider_promotion_code_id);
+        $this->assertSame(0, $report->promotions);
+        $this->assertStringContainsString('LAUNCH', $report->promotionWarnings[0]);
+    }
+
+    public function test_a_provider_code_that_covers_every_product_is_adopted(): void
+    {
+        $this->gateway->method('findPromotion')->willReturnOnConsecutiveCalls(
+            $this->existingCode(['prod_b', 'prod_a', 'prod_theirs']),
+            $this->existingCode(null),
+        );
+
+        $promotion = $this->promotionOnTwoProducts();
+        app(CatalogPush::class)->run();
+        $this->assertSame('promo_old', $promotion->fresh()->provider_promotion_code_id);
+
+        $promotion->update(['provider_promotion_code_id' => null]);
+        app(CatalogPush::class)->run();
+        $this->assertSame('promo_old', $promotion->fresh()->provider_promotion_code_id);
+    }
+
+    /** A coupon's products are fixed once created, so it waits until the provider has all of them. */
+    public function test_a_promotion_waits_until_all_its_products_are_pushed(): void
+    {
+        $promotion = Promotion::factory()->create(['provider_promotion_code_id' => null, 'code' => 'LAUNCH']);
+        [$first, $second] = collect(['First plan', 'Second plan'])->map(function (string $name) use ($promotion): Product {
+            $product = Product::factory()->create(['name' => $name, 'provider_product_id' => null]);
+            Price::factory()->create(['product_id' => $product->id, 'promotion_id' => $promotion->id]);
+
+            return $product;
+        })->all();
+
+        $this->gateway->method('createProduct')->willReturnOnConsecutiveCalls('prod_first', 'prod_second');
+        $this->gateway->method('findPromotion')->willReturn(null);
+        $this->gateway->expects($this->once())->method('createPromotion')->willReturn('promo_new');
+
+        $report = app(CatalogPush::class)->run($first);
+
+        $this->assertNull($promotion->fresh()->provider_promotion_code_id);
+        $this->assertSame(0, $report->promotions);
+        $this->assertStringContainsString('Second plan', $report->promotionWarnings[0]);
+        $this->assertStringNotContainsString('First plan', $report->promotionWarnings[0]);
+
+        $report = app(CatalogPush::class)->run($second);
+
+        $this->assertSame('promo_new', $promotion->fresh()->provider_promotion_code_id);
+        $this->assertSame(1, $report->promotions);
+    }
+
+    /** A deleted product is never pushed, so waiting for it would hold the promotion back for good. */
+    public function test_a_promotion_does_not_wait_for_a_deleted_product(): void
+    {
+        $promotion = $this->promotionOnTwoProducts();
+        $deleted = Product::factory()->create(['provider_product_id' => null]);
+        Price::factory()->create(['product_id' => $deleted->id, 'promotion_id' => $promotion->id]);
+        $deleted->delete();
+
+        $this->gateway->method('findPromotion')->willReturn(null);
+        $this->gateway->expects($this->once())->method('createPromotion')->willReturn('promo_new');
+
+        app(CatalogPush::class)->run();
+
+        $this->assertSame('promo_new', $promotion->fresh()->provider_promotion_code_id);
+    }
 }
