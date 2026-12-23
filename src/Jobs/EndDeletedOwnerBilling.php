@@ -3,6 +3,7 @@
 namespace Modules\Billing\Jobs;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Modules\Billing\Actions\CancelSubscription;
 use Modules\Billing\Enums\CheckoutExpiry;
@@ -40,9 +41,16 @@ class EndDeletedOwnerBilling implements ShouldQueue
 
         $failure = null;
 
+        // One marked abandoned or expired here may still be payable: only a trial's page is
+        // closed at the provider. A page lasts a day from the hand-off, which touched the row.
+        // ponytail: a day is Stripe's default; a gateway whose pages last longer needs its own.
         $sessions = $customer->checkoutSessions()
-            ->where('status', CheckoutSessionStatus::Pending)
             ->whereNotNull('provider_session_id')
+            ->where(fn (Builder $query) => $query
+                ->where('status', CheckoutSessionStatus::Pending)
+                ->orWhere(fn (Builder $query) => $query
+                    ->whereIn('status', [CheckoutSessionStatus::Abandoned, CheckoutSessionStatus::Expired])
+                    ->where('updated_at', '>=', now()->subDay())))
             ->get();
 
         foreach ($sessions as $session) {

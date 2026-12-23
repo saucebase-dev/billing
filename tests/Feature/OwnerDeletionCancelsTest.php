@@ -156,6 +156,19 @@ class OwnerDeletionCancelsTest extends TestCase
         $this->assertSame(CheckoutSessionStatus::Pending, $others->fresh()->status);
     }
 
+    /** Abandoned here is a local label: the provider's page takes a card until it expires, a day after the hand-off. */
+    public function test_a_checkout_abandoned_here_but_still_payable_is_expired_too(): void
+    {
+        [$user, $subscription] = $this->subscribedUser();
+        $abandoned = CheckoutSession::factory()->abandoned()->create(['customer_id' => $subscription->customer_id, 'provider_session_id' => 'cs_abandoned']);
+        CheckoutSession::factory()->abandoned()->create(['customer_id' => $subscription->customer_id, 'updated_at' => now()->subDays(2)]);
+        $this->gateway->expects($this->once())->method('expireCheckoutSession')->with('cs_abandoned')->willReturn(CheckoutExpiry::Expired);
+
+        $user->delete();
+
+        $this->assertSame(CheckoutSessionStatus::Abandoned, $abandoned->fresh()->status);
+    }
+
     /** Paid just before the delete: its webhook still has to record it, and cancel what it bought. */
     public function test_a_checkout_paid_before_the_delete_is_recorded_and_its_subscription_cancelled(): void
     {

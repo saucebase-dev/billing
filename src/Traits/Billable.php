@@ -30,7 +30,7 @@ trait Billable
     public static function bootBillable(): void
     {
         static::deleted(function (self $owner): void {
-            $customerId = $owner->billingCustomer()->first()?->id;
+            $customerId = $owner->billingCustomer()->getQuery()->value('id');
 
             if ($customerId === null) {
                 return;
