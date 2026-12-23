@@ -5,9 +5,9 @@ namespace Modules\Billing\Traits;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
-use Modules\Billing\Actions\CancelSubscription;
 use Modules\Billing\Data\Entitlements;
 use Modules\Billing\Enums\PlanKind;
+use Modules\Billing\Jobs\EndDeletedOwnerBilling;
 use Modules\Billing\Models\Customer;
 use Modules\Billing\Models\Payment;
 use Modules\Billing\Models\Product;
@@ -30,23 +30,23 @@ trait Billable
     public static function bootBillable(): void
     {
         static::deleted(function (self $owner): void {
-            // Nobody is left to cancel it, and a deleted owner can't reach billing. Queued so
-            // an unreachable provider retries instead of failing the delete. A soft delete
-            // cancels too: restoring keeps paying to the period end, and Resume undoes it.
-            $subscription = $owner->billingAccount()?->currentSubscription();
-            if ($subscription && ! $subscription->cancelled_at) {
-                dispatch(fn () => app(CancelSubscription::class)
-                    ->handle($subscription))
-                    ->afterCommit();
-            }
+            $customerId = $owner->billingCustomer()->first()?->id;
 
-            if (method_exists($owner, 'isForceDeleting') && ! $owner->isForceDeleting()) {
+            if ($customerId === null) {
                 return;
             }
 
-            $owner->billingCustomer()
-                ->getQuery()
-                ->update(['owner_type' => null, 'owner_id' => null]);
+            // Before the provider is asked for anything, so its failure can't skip this.
+            if (! method_exists($owner, 'isForceDeleting') || $owner->isForceDeleting()) {
+                $owner->billingCustomer()
+                    ->getQuery()
+                    ->update(['owner_type' => null, 'owner_id' => null]);
+            }
+
+            // Nobody is left to cancel it, and a deleted owner can't reach billing. Queued so
+            // an unreachable provider retries instead of failing the delete. A soft delete
+            // cancels too: restoring keeps paying to the period end, and Resume undoes it.
+            dispatch(new EndDeletedOwnerBilling($customerId))->afterCommit();
         });
     }
 
