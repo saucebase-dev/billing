@@ -67,6 +67,18 @@ class Customer extends Model
     }
 
     /**
+     * Whether nobody is left to pay: the owner was deleted, soft or for good.
+     * Read past global scopes, because `owner` is also null when a scope hides
+     * an owner that still exists, and that one must keep its subscription.
+     */
+    public function ownerIsGone(): bool
+    {
+        $owner = $this->owner_id === null ? null : $this->owner()->withoutGlobalScopes()->first();
+
+        return $owner === null || (method_exists($owner, 'trashed') && $owner->trashed());
+    }
+
+    /**
      * @return HasMany<PaymentMethod, $this>
      */
     public function paymentMethods(): HasMany
