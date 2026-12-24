@@ -13,6 +13,7 @@ use Modules\Billing\Events\CheckoutCompleted;
 use Modules\Billing\Events\PaymentSucceeded;
 use Modules\Billing\Events\SubscriptionCreated;
 use Modules\Billing\Exceptions\GatewayOperationFailedException;
+use Modules\Billing\Jobs\EndDeletedOwnerBilling;
 use Modules\Billing\Models\CheckoutSession;
 use Modules\Billing\Models\Payment;
 use Modules\Billing\Models\Promotion;
@@ -102,6 +103,8 @@ class CompleteCheckout
         $this->endSubscriptionReplacedByLifetime($provider, $checkout->sessionId);
 
         if ($recorded === null) {
+            $this->endBillingOfDeletedOwner($provider, $checkout);
+
             return;
         }
 
@@ -121,6 +124,29 @@ class CompleteCheckout
         }
 
         event(new CheckoutCompleted($session));
+
+        $this->endBillingOfDeletedOwner($provider, $checkout);
+    }
+
+    /**
+     * A checkout still open when its owner was deleted can be paid afterwards,
+     * and nobody is left to cancel what it bought. Runs on every delivery, like
+     * the lifetime check below: a retry finds the session already completed.
+     */
+    private function endBillingOfDeletedOwner(string $provider, CheckoutSessionData $checkout): void
+    {
+        if (! $checkout->providerSubscriptionId) {
+            return;
+        }
+
+        $customer = Subscription::where('provider', $provider)
+            ->where('provider_subscription_id', $checkout->providerSubscriptionId)
+            ->first()
+            ?->customer;
+
+        if ($customer?->ownerIsGone()) {
+            dispatch(new EndDeletedOwnerBilling($customer->id))->afterCommit();
+        }
     }
 
     private function syncSubscriptionPeriod(Subscription $subscription, string $providerSubscriptionId, string $provider): void
