@@ -84,6 +84,21 @@ class OwnerDeletionCancelsTest extends TestCase
         $this->assertNull($subscription->fresh()->cancelled_at);
     }
 
+    /** A slow provider can end the worker while it closes a checkout; the renewal is stopped by then. */
+    public function test_the_subscription_is_cancelled_before_a_checkout_is_closed(): void
+    {
+        [$user, $subscription] = $this->subscribedUser();
+        $this->openCheckout($subscription->customer);
+        $this->gateway->expects($this->once())->method('expireCheckoutSession')
+            ->willReturnCallback(function () use ($subscription) {
+                $this->assertNotNull($subscription->fresh()->cancelled_at);
+
+                return CheckoutExpiry::Expired;
+            });
+
+        $user->delete();
+    }
+
     public function test_a_subscription_already_cancelled_is_left_alone(): void
     {
         [$user] = $this->subscribedUser(['cancelled_at' => now()]);
