@@ -13,8 +13,8 @@ use Modules\Billing\Services\PaymentGatewayManager;
 use Throwable;
 
 /**
- * Stop charging a customer whose owner is gone: close its open checkouts and
- * cancel its subscriptions. Queued when the owner is deleted, and again when a
+ * Stop charging a customer whose owner is gone: cancel its subscriptions and
+ * close its open checkouts. Queued when the owner is deleted, and again when a
  * checkout it left open completes. Reads what is left to do when it runs, so
  * running it twice, or retrying it, only does what has not been done yet.
  */
@@ -41,6 +41,15 @@ class EndDeletedOwnerBilling implements ShouldQueue
 
         $failure = null;
 
+        // First, so a provider slow to close a page cannot keep the renewals going.
+        foreach ($customer->subscriptions()->current()->whereNull('cancelled_at')->get() as $subscription) {
+            try {
+                $cancelSubscription->handle($subscription);
+            } catch (Throwable $e) {
+                $failure ??= $e;
+            }
+        }
+
         // One marked abandoned or expired here may still be payable: only a trial's page is
         // closed at the provider. A page lasts a day from the hand-off, which touched the row.
         // ponytail: a day is Stripe's default; a gateway whose pages last longer needs its own.
@@ -64,14 +73,6 @@ class EndDeletedOwnerBilling implements ShouldQueue
                         ->where('status', CheckoutSessionStatus::Pending)
                         ->update(['status' => CheckoutSessionStatus::Expired]);
                 }
-            } catch (Throwable $e) {
-                $failure ??= $e;
-            }
-        }
-
-        foreach ($customer->subscriptions()->current()->whereNull('cancelled_at')->get() as $subscription) {
-            try {
-                $cancelSubscription->handle($subscription);
             } catch (Throwable $e) {
                 $failure ??= $e;
             }
