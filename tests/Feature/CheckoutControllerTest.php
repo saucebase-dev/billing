@@ -3,9 +3,12 @@
 namespace Modules\Billing\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Modules\Billing\Contracts\PaymentGatewayInterface;
 use Modules\Billing\Data\CheckoutResultData;
 use Modules\Billing\Enums\CheckoutSessionStatus;
+use Modules\Billing\Events\CheckoutStarted;
+use Modules\Billing\Exceptions\GatewayOperationFailedException;
 use Modules\Billing\Models\CheckoutSession;
 use Modules\Billing\Models\Customer;
 use Modules\Billing\Models\Price;
@@ -192,5 +195,44 @@ class CheckoutControllerTest extends TestCase
             ->assertSessionHasErrors('price_id');
 
         $this->assertDatabaseMissing('checkout_sessions', ['price_id' => $price->id]);
+    }
+
+    public function test_sending_the_buyer_to_the_gateway_announces_the_checkout(): void
+    {
+        Event::fake([CheckoutStarted::class]);
+        app(BillingSettings::class)->fill(['redirect_to_gateway' => true])->save();
+        $user = $this->createUser();
+
+        $this->actingAs($user)->get(route('billing.checkout', $this->session));
+
+        Event::assertDispatchedTimes(CheckoutStarted::class, 1);
+        Event::assertDispatched(fn (CheckoutStarted $event): bool => $event->checkoutSession->is($this->session) && $event->buyer->is($user));
+    }
+
+    public function test_the_modules_own_checkout_page_announces_the_checkout_too(): void
+    {
+        Event::fake([CheckoutStarted::class]);
+        $user = $this->createUser();
+
+        $this->actingAs($user)->post(route('billing.checkout.store', $this->session), ['email' => $user->email]);
+
+        Event::assertDispatchedTimes(CheckoutStarted::class, 1);
+    }
+
+    public function test_a_failed_hand_off_is_not_announced(): void
+    {
+        Event::fake([CheckoutStarted::class]);
+        app(BillingSettings::class)->fill(['redirect_to_gateway' => true])->save();
+        $gateway = $this->createStub(PaymentGatewayInterface::class);
+        $gateway->method('createCustomer')->willReturn('cus_test_123');
+        $gateway->method('createCheckoutSession')->willThrowException(new GatewayOperationFailedException('stripe', 'start a checkout'));
+        $manager = $this->createStub(PaymentGatewayManager::class);
+        $manager->method('getDefaultDriver')->willReturn('stripe');
+        $manager->method('driver')->willReturn($gateway);
+        app()->instance(PaymentGatewayManager::class, $manager);
+
+        $this->actingAs($this->createUser())->get(route('billing.checkout', $this->session));
+
+        Event::assertNotDispatched(CheckoutStarted::class);
     }
 }

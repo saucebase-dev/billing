@@ -3,10 +3,13 @@
 namespace Modules\Billing\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Inertia\Testing\AssertableInertia;
 use Modules\Billing\Contracts\PaymentGatewayInterface;
 use Modules\Billing\Enums\SubscriptionStatus;
+use Modules\Billing\Events\SubscriptionCancellationRequested;
+use Modules\Billing\Events\SubscriptionCancelled;
 use Modules\Billing\Exceptions\GatewayOperationFailedException;
 use Modules\Billing\Models\Customer;
 use Modules\Billing\Models\Subscription;
@@ -179,5 +182,33 @@ class SubscriptionCancelTest extends TestCase
         $this->gateway->method('cancelSubscription')->willThrowException(new \TypeError('bug'));
 
         $this->actingAs($user)->post(route('billing.subscription.cancel'))->assertStatus(500);
+    }
+
+    /** The subscription runs until the period ends, so `SubscriptionCancelled` has to wait. */
+    public function test_cancelling_announces_the_request_and_not_the_end(): void
+    {
+        Event::fake([SubscriptionCancellationRequested::class, SubscriptionCancelled::class]);
+        $user = $this->createUser();
+        $customer = Customer::factory()->for($user, 'owner')->create();
+        $subscription = Subscription::factory()->create(['customer_id' => $customer->id, 'status' => SubscriptionStatus::Active]);
+
+        $this->actingAs($user)->post(route('billing.subscription.cancel'));
+
+        Event::assertDispatchedTimes(SubscriptionCancellationRequested::class, 1);
+        Event::assertDispatched(fn (SubscriptionCancellationRequested $event): bool => $event->subscription->is($subscription));
+        Event::assertNotDispatched(SubscriptionCancelled::class);
+    }
+
+    public function test_a_cancellation_the_provider_refused_is_not_announced(): void
+    {
+        Event::fake([SubscriptionCancellationRequested::class]);
+        $user = $this->createUser();
+        $customer = Customer::factory()->for($user, 'owner')->create();
+        Subscription::factory()->create(['customer_id' => $customer->id, 'status' => SubscriptionStatus::Active]);
+        $this->gateway->method('cancelSubscription')->willThrowException(new GatewayOperationFailedException('stripe', 'cancel a subscription'));
+
+        $this->actingAs($user)->post(route('billing.subscription.cancel'));
+
+        Event::assertNotDispatched(SubscriptionCancellationRequested::class);
     }
 }
