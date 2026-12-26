@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Modules\Billing\Actions\CancelSubscription;
 use Modules\Billing\Actions\ResumeSubscription;
 use Modules\Billing\Enums\SubscriptionStatus;
+use Modules\Billing\Events\SubscriptionCancellationRequested;
 use Modules\Billing\Exceptions\GatewayOperationFailedException;
 use Modules\Billing\Services\BillingOwners;
 use Saucebase\Core\Toast;
@@ -31,6 +32,9 @@ class SubscriptionController
         } catch (GatewayOperationFailedException $e) {
             return $this->unavailable($e);
         }
+
+        // Here and not in the action, which also cancels for a deleted owner or a lifetime purchase.
+        SubscriptionCancellationRequested::dispatch($subscription);
 
         return back()->with('toast', [
             'type' => 'success',

@@ -11,6 +11,7 @@ use Inertia\Response as InertiaResponse;
 use Modules\Billing\Actions\StartCheckout;
 use Modules\Billing\Contracts\BillingOwner;
 use Modules\Billing\Enums\CheckoutSessionStatus;
+use Modules\Billing\Events\CheckoutStarted;
 use Modules\Billing\Exceptions\GatewayOperationFailedException;
 use Modules\Billing\Models\CheckoutSession;
 use Modules\Billing\Models\Price;
@@ -126,6 +127,8 @@ class CheckoutController
             return back();
         }
 
+        CheckoutStarted::dispatch($checkoutSession, $request->user());
+
         return Inertia::location($result->url);
     }
 
@@ -176,6 +179,8 @@ class CheckoutController
                 'handoffFailed' => true,
             ]);
         }
+
+        CheckoutStarted::dispatch($session, $buyer);
 
         return Inertia::location($result->url);
     }
