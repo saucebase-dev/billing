@@ -340,10 +340,13 @@ class BillingTestHelper
     }
 
     /**
-     * Finish the checkout this user just started, the way the provider's webhook
-     * would. The hand-off itself needs Stripe; everything after it does not.
+     * Finish a checkout for this user, the way the provider's webhook would. The
+     * hand-off itself needs Stripe; everything after it does not.
+     *
+     * The checkout is named, never guessed as the latest: it has no customer until
+     * the hand-off, so the latest may be one another test just started.
      */
-    public static function completeCheckout(string $email): void
+    public static function completeCheckout(string $email, string $sessionUuid): void
     {
         if (! config('app.debug')) {
             return;
@@ -357,8 +360,7 @@ class BillingTestHelper
         );
 
         $session = CheckoutSession::where('status', CheckoutSessionStatus::Pending)
-            ->where(fn ($query) => $query->whereNull('customer_id')->orWhere('customer_id', $customer->id))
-            ->latest('id')
+            ->where('uuid', $sessionUuid)
             ->firstOrFail();
 
         $session->update([
