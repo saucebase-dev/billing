@@ -38,6 +38,11 @@ export class CheckoutPage {
         await this.page.waitForURL(/\/billing\/checkout\/.+/);
     }
 
+    /** The checkout this page is on, by the id in its address. */
+    sessionId(): string {
+        return new URL(this.page.url()).pathname.split('/').pop()!;
+    }
+
     async expectProductName(name: string) {
         await expect(this.productName).toHaveText(name);
     }

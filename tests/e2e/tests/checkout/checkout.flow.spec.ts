@@ -52,7 +52,10 @@ test.describe('Buying a plan', () => {
         await checkout.expectProductName('Pro');
         await checkout.expectFormVisible();
 
-        await laravel.callFunction(COMPLETE_CHECKOUT, [credentials.user.email]);
+        await laravel.callFunction(COMPLETE_CHECKOUT, [
+            credentials.user.email,
+            checkout.sessionId(),
+        ]);
 
         await billing.goto();
         await billing.expectPlanName('Pro');
@@ -71,7 +74,10 @@ test.describe('Buying a plan', () => {
         await checkout.startFromPricing('trial');
         await checkout.expectProductName('Trial');
 
-        await laravel.callFunction(COMPLETE_CHECKOUT, [credentials.user.email]);
+        await laravel.callFunction(COMPLETE_CHECKOUT, [
+            credentials.user.email,
+            checkout.sessionId(),
+        ]);
 
         const billing = new SettingsBillingPage(page);
         await billing.goto();
